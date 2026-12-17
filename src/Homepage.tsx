@@ -3,19 +3,20 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 const Sculpture=lazy(()=>import('./GoldSculpture'))
+const publicAsset=(name:string)=>`${import.meta.env.BASE_URL}${name}`
 const journeys=[
-  {label:'Advanced Trading',caption:'Forex, gold, cryptocurrencies and major indices through supported trading integrations.',id:'markets-showcase',image:'/pip-markets.webp',icon:'M3 19h18M4 14l5-5 4 3 6-7'},
-  {label:'Trading Bots',caption:'Discover automated trading systems in the PIPNOBLE marketplace.',id:'bots-showcase',image:'/pip-bot.webp',icon:'M6 6h12v12H6zM9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4m-10-5h4v4h-4z'},
-  {label:'Copy Trading',caption:'Explore trader profiles and strategies before deciding whom to follow.',id:'copy-showcase',image:'/finance-district.png',icon:'M8 8h12v12H8zM16 4H4v12'},
-  {label:'Pooled Trading',caption:'Explore managed pools with contributions from $500 to $100,000, subject to eligibility and terms.',id:'pools-showcase',image:'/pip-pool.webp',icon:'m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5'},
-  {label:'PIPNOBLE Academy',caption:'Build a stronger understanding of markets with structured education.',id:'academy-showcase',image:'/pip-academy.webp',icon:'M3 5h6l3 2 3-2h6v13h-6l-3 2-3-2H3zM12 7v13'},
+  {label:'Advanced Trading',caption:'Forex, gold, cryptocurrencies and major indices through supported trading integrations.',id:'markets-showcase',image:publicAsset('pip-markets.webp'),icon:'M3 19h18M4 14l5-5 4 3 6-7'},
+  {label:'Trading Bots',caption:'Discover automated trading systems in the PIPNOBLE marketplace.',id:'bots-showcase',image:publicAsset('pip-bot.webp'),icon:'M6 6h12v12H6zM9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4m-10-5h4v4h-4z'},
+  {label:'Copy Trading',caption:'Explore trader profiles and strategies before deciding whom to follow.',id:'copy-showcase',image:publicAsset('finance-district.png'),icon:'M8 8h12v12H8zM16 4H4v12'},
+  {label:'Pooled Trading',caption:'Explore managed pools with contributions from $500 to $100,000, subject to eligibility and terms.',id:'pools-showcase',image:publicAsset('pip-pool.webp'),icon:'m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5'},
+  {label:'PIPNOBLE Academy',caption:'Build a stronger understanding of markets with structured education.',id:'academy-showcase',image:publicAsset('pip-academy.webp'),icon:'M3 5h6l3 2 3-2h6v13h-6l-3 2-3-2H3zM12 7v13'},
 ]
 const sections=[
-  {id:'bots-showcase',tag:'02 / AUTOMATED STRATEGIES',title:'Automation Meets Opportunity.',description:'Explore trading systems by platform, market and strategy. Review compatibility and setup requirements before choosing a bot.',cta:'Explore Trading Bots',route:'member/trading-bots',visual:'Algorithmic execution',image:'/pip-bot.webp',flow:true},
-  {id:'pools-showcase',tag:'03 / MANAGED INVESTMENT',title:'Explore a Different Approach to Trading.',description:'Explore how pooled contributions can be allocated to a defined trading mandate. Availability depends on eligibility, applicable permissions and the pool agreement.',cta:'Explore Pools',route:'member/pooled-trading',visual:'Capital allocation',image:'/pip-pool.webp',flow:true},
-  {id:'markets-showcase',tag:'04 / GLOBAL MARKETS',title:'Connected to Global Markets.',description:'Explore major currency pairs, spot gold, digital assets and global equity benchmarks from one workspace.',cta:'Explore Markets',route:'markets',visual:'Global access',image:'/pip-markets.webp',flow:true},
-  {id:'copy-showcase',tag:'05 / COPY TRADING',title:'Discover Strategies. Make Informed Decisions.',description:'Explore available traders and review their approach, risk indicators and any verified performance records. Past performance does not guarantee future results.',cta:'Discover Copy Trading',route:'copy-trading',visual:'Strategy network',image:'/finance-district.png',flow:true},
-  {id:'academy-showcase',tag:'06 / PIPNOBLE ACADEMY',title:'Knowledge Is Your Greatest Trading Tool.',description:'Build your foundation, then study how traders analyze markets, manage risk and make decisions under pressure.',cta:'Explore the Academy',route:'academy',visual:'The learning desk',image:'/pip-academy.webp',flow:false},
+  {id:'bots-showcase',tag:'02 / AUTOMATED STRATEGIES',title:'Automation Meets Opportunity.',description:'Explore trading systems by platform, market and strategy. Review compatibility and setup requirements before choosing a bot.',cta:'Explore Trading Bots',route:'member/trading-bots',visual:'Algorithmic execution',image:publicAsset('pip-bot.webp'),flow:true},
+  {id:'pools-showcase',tag:'03 / MANAGED INVESTMENT',title:'Explore a Different Approach to Trading.',description:'Explore how pooled contributions can be allocated to a defined trading mandate. Availability depends on eligibility, applicable permissions and the pool agreement.',cta:'Explore Pools',route:'member/pooled-trading',visual:'Capital allocation',image:publicAsset('pip-pool.webp'),flow:true},
+  {id:'markets-showcase',tag:'04 / GLOBAL MARKETS',title:'Connected to Global Markets.',description:'Explore major currency pairs, spot gold, digital assets and global equity benchmarks from one workspace.',cta:'Explore Markets',route:'markets',visual:'Global access',image:publicAsset('pip-markets.webp'),flow:true},
+  {id:'copy-showcase',tag:'05 / COPY TRADING',title:'Discover Strategies. Make Informed Decisions.',description:'Explore available traders and review their approach, risk indicators and any verified performance records. Past performance does not guarantee future results.',cta:'Discover Copy Trading',route:'copy-trading',visual:'Strategy network',image:publicAsset('finance-district.png'),flow:true},
+  {id:'academy-showcase',tag:'06 / PIPNOBLE ACADEMY',title:'Knowledge Is Your Greatest Trading Tool.',description:'Build your foundation, then study how traders analyze markets, manage risk and make decisions under pressure.',cta:'Explore the Academy',route:'academy',visual:'The learning desk',image:publicAsset('pip-academy.webp'),flow:false},
 ]
 const markets=[['Forex','FX','Major currency pairs'],['Gold','XAU','Spot precious metals'],['Cryptocurrency','CRYPTO','Digital assets'],['Global indices','INDEX','Equity benchmarks']]
 const topics=['Trading fundamentals','Technical analysis','Fundamental analysis','Risk management','Trading psychology','Advanced trading strategies']
@@ -82,7 +83,7 @@ export default function Homepage({go,openMarkets,Button,Label,logo,modal,bot}:Pr
   }
   return <div ref={root} className="bg-(--deep)">
     <section data-hero className="relative isolate grid min-h-[min(760px,calc(100svh-76px))] overflow-hidden border-b border-line bg-(--deep)">
-      {!heroFailed&&<img src="/pip-architecture.webp" alt="" fetchPriority="high" onError={()=>setHeroFailed(true)} data-hero-back className="absolute inset-0 -z-20 size-full object-cover object-[64%_center]"/>}
+      {!heroFailed&&<img src={publicAsset('pip-architecture.webp')} alt="" fetchPriority="high" onError={()=>setHeroFailed(true)} data-hero-back className="absolute inset-0 -z-20 size-full object-cover object-[64%_center]"/>}
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#080e19] via-[#0a101b]/55 to-[#0a101b]/4"/>
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0a101b] via-transparent to-transparent"/>
       <div className="wrap relative grid items-center pb-15 pt-14 md:grid-cols-[.94fr_1.06fr] md:py-22">
