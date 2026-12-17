@@ -1,0 +1,10 @@
+{
+  "description": "A premium trading platform for investors to explore global markets, follow professional traders, access signals and market insights, and build skills through courses.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

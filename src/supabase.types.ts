@@ -1,0 +1,136 @@
+type Table<Row, Insert, Update = Partial<Insert>> = {
+  Row: Row;
+  Insert: Insert;
+  Update: Update;
+  Relationships: [];
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: Table<
+        {
+          id: string;
+          email: string;
+          full_name: string;
+          role: "member" | "admin";
+          created_at: string;
+        },
+        { id: string; email: string; full_name?: string; role?: "member" | "admin" }
+      >;
+      content_links: Table<
+        {
+          id: string;
+          content_type: "course" | "bot";
+          title: string;
+          url: string;
+          description: string;
+          status: "draft" | "published" | "archived";
+          created_at: string;
+        },
+        {
+          content_type: "course" | "bot";
+          title: string;
+          url: string;
+          description?: string;
+          status?: "draft" | "published" | "archived";
+          created_by?: string;
+        }
+      >;
+      trading_pools: Table<
+        {
+          id: string;
+          name: string;
+          manager: string;
+          markets: string;
+          minimum_contribution: number;
+          maximum_contribution: number;
+          capacity: number;
+          lock_days: number;
+          terms: string;
+          status: "draft" | "open" | "paused" | "closed";
+          created_at: string;
+        },
+        {
+          name: string;
+          manager: string;
+          markets: string;
+          minimum_contribution: number;
+          maximum_contribution: number;
+          capacity: number;
+          lock_days: number;
+          terms?: string;
+          status?: "draft" | "open" | "paused" | "closed";
+          created_by?: string;
+        }
+      >;
+      trading_signals: Table<
+        {
+          id: string;
+          instrument: string;
+          side: "buy" | "sell";
+          entry: number;
+          stop_loss: number;
+          take_profit: number;
+          commentary: string;
+          status: "pending" | "published" | "rejected";
+          submitted_by: string | null;
+          moderated_by: string | null;
+          moderated_at: string | null;
+          created_at: string;
+        },
+        {
+          instrument: string;
+          side: "buy" | "sell";
+          entry: number;
+          stop_loss: number;
+          take_profit: number;
+          commentary?: string;
+          status?: "pending" | "published" | "rejected";
+          submitted_by?: string;
+          moderated_by?: string | null;
+          moderated_at?: string | null;
+        }
+      >;
+      memberships: Table<
+        {
+          id: string;
+          user_id: string;
+          plan_name: string;
+          status: string;
+          current_period_end: string | null;
+          created_at: string;
+        },
+        { user_id: string; plan_name: string; status?: string; current_period_end?: string | null }
+      >;
+      membership_payments: Table<
+        {
+          id: string;
+          user_id: string;
+          plan_name: string;
+          provider: string;
+          provider_reference: string;
+          amount: number;
+          currency: string;
+          status: string;
+          created_at: string;
+        },
+        {
+          user_id: string;
+          plan_name: string;
+          provider: string;
+          provider_reference: string;
+          amount: number;
+          currency: string;
+          status?: string;
+        }
+      >;
+    };
+    Views: Record<string, never>;
+    Functions: {
+      is_admin: { Args: Record<string, never>; Returns: boolean };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
