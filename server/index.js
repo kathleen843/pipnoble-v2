@@ -5,13 +5,17 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import MetaApi, { CopyFactory } from "metaapi.cloud-sdk/esm-node";
 
-const requiredEnv = ["METAAPI_TOKEN", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
+const supabaseUrl = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
+const requiredEnv = ["METAAPI_TOKEN"];
+if (!supabaseUrl) requiredEnv.push("SUPABASE_URL or VITE_SUPABASE_URL");
+if (!supabaseServiceKey) requiredEnv.push("SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY");
 const missingEnv = requiredEnv.filter((name) => !process.env[name]);
 if (missingEnv.length) {
   throw new Error(`Missing required server environment variables: ${missingEnv.join(", ")}`);
 }
 
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 const metaApi = new MetaApi(process.env.METAAPI_TOKEN);
@@ -34,25 +38,33 @@ const allowedOrigins = (process.env.CORS_ORIGIN ?? "")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-if (isProduction && !allowedOrigins.length) {
-  throw new Error("Set CORS_ORIGIN to the deployed frontend origin in production.");
-}
-
 app.disable("x-powered-by");
-app.use(
-  cors({
-    origin(origin, callback) {
+app.use((req, res, next) => {
+  const origin = req.get("origin") ?? "";
+  let sameOrigin = false;
+  try {
+    sameOrigin = Boolean(origin) && new URL(origin).host === req.get("host");
+  } catch {
+    sameOrigin = false;
+  }
+  return cors({
+    origin(requestOrigin, callback) {
       const localDevelopmentOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(
-        origin ?? "",
+        requestOrigin ?? "",
       );
-      if (!origin || allowedOrigins.includes(origin) || (!isProduction && localDevelopmentOrigin)) {
+      if (
+        !requestOrigin ||
+        allowedOrigins.includes(requestOrigin) ||
+        sameOrigin ||
+        (!isProduction && localDevelopmentOrigin)
+      ) {
         callback(null, true);
       } else {
         callback(new Error("This origin is not allowed to access the API."));
       }
     },
-  }),
-);
+  })(req, res, next);
+});
 app.use(express.json({ limit: "32kb" }));
 app.use(
   "/api",
@@ -650,4 +662,8 @@ app.use((error, _req, res, _next) => {
 });
 
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3001);
-app.listen(port, () => console.log(`Copy trading API listening on port ${port}.`));
+if (process.env.VERCEL !== "1") {
+  app.listen(port, () => console.log(`Copy trading API listening on port ${port}.`));
+}
+
+export default app;

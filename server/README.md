@@ -10,23 +10,26 @@ Set these variables in the API server environment:
 
 ```text
 METAAPI_TOKEN=
-SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_URL= # or use the existing VITE_SUPABASE_URL
+SUPABASE_SERVICE_ROLE_KEY= # or SUPABASE_SECRET_KEY; backend only
 EODHD_API_TOKEN=
 FINNHUB_API_KEY=
 MARKETAUX_API_TOKEN=
 GNEWS_API_KEY=
 API_PORT=3001
-CORS_ORIGIN=http://localhost:8443
+CORS_ORIGIN=http://localhost:8443 # needed for a separate frontend origin
 ```
 
 The four market/news keys are optional; endpoints explain when a provider is not
-configured. The MetaApi and Supabase variables remain required to start this API.
-Set provider credentials only in the backend process environment or its secret manager.
+configured. `METAAPI_TOKEN`, a Supabase URL, and a Supabase service-role/secret key are
+required to start the API. Keep the Supabase secret and all provider credentials in the
+backend environment only. The browser uses `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY` (or its public publishable key), never the service-role/secret key.
 
-For production, set `CORS_ORIGIN` to the exact frontend origin. Comma-separated origins
-are supported. Set `VITE_API_URL` in the frontend only when the API is deployed on a
-different origin; otherwise route `/api` to this server through the hosting reverse proxy.
+For production, same-origin frontend/API requests are allowed automatically. If the
+frontend calls this API from a different origin, set `CORS_ORIGIN` to the exact frontend
+origin; comma-separated origins are supported. Set `VITE_API_URL` in the frontend only
+when the API is deployed on a different origin.
 
 Apply `supabase/migrations/20261227120000_copy_trading.sql` after the existing migrations.
 Create the initial admin profile using the existing Supabase admin setup; only admins can
@@ -38,6 +41,17 @@ and manage their own subscriptions.
 Start the backend with `npm run api` and Vite with `npm run dev` in separate terminals.
 Vite forwards `/api` requests to `http://127.0.0.1:3001` by default. The API refuses to
 start if required server secrets are missing.
+
+## Deploy to Vercel
+
+The root `api/[...path].js` function forwards `/api/*` requests to the Express app.
+Vercel builds the Vite frontend and this Node.js function from the same project. Add
+`METAAPI_TOKEN`, `SUPABASE_URL` (or `VITE_SUPABASE_URL`), and
+`SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) to the Vercel server environment,
+along with whichever market/news provider keys are enabled. Add frontend
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` separately; never prefix backend secrets
+with `VITE_`. Set the variables for each Vercel environment used and redeploy after
+changing them.
 
 ## Trade flow and account safety
 
