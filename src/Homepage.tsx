@@ -7,15 +7,15 @@ const publicAsset=(name:string)=>`${import.meta.env.BASE_URL}${name}`
 const journeys=[
   {label:'Advanced Trading',caption:'Forex, gold, cryptocurrencies and major indices through supported trading integrations.',id:'markets-showcase',image:publicAsset('pip-markets.webp'),icon:'M3 19h18M4 14l5-5 4 3 6-7'},
   {label:'Trading Bots',caption:'Discover automated trading systems in the PIPNOBLE marketplace.',id:'bots-showcase',image:publicAsset('pip-bot.webp'),icon:'M6 6h12v12H6zM9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4m-10-5h4v4h-4z'},
-  {label:'Copy Trading',caption:'Explore trader profiles and strategies before deciding whom to follow.',id:'copy-showcase',image:publicAsset('finance-district.png'),icon:'M8 8h12v12H8zM16 4H4v12'},
-  {label:'Pooled Trading',caption:'Explore managed pools with contributions from $500 to $100,000, subject to eligibility and terms.',id:'pools-showcase',image:publicAsset('pip-pool.webp'),icon:'m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5'},
+  {label:'Copy Trading',caption:'Review administrator-published strategies and connected account requirements.',id:'copy-showcase',image:publicAsset('finance-district.png'),icon:'M8 8h12v12H8zM16 4H4v12'},
+  {label:'Pooled Trading',caption:'Review currently published pool terms and eligibility requirements.',id:'pools-showcase',image:publicAsset('pip-pool.webp'),icon:'m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5'},
   {label:'PIPNOBLE Academy',caption:'Build a stronger understanding of markets with structured education.',id:'academy-showcase',image:publicAsset('pip-academy.webp'),icon:'M3 5h6l3 2 3-2h6v13h-6l-3 2-3-2H3zM12 7v13'},
 ]
 const sections=[
   {id:'bots-showcase',tag:'02 / AUTOMATED STRATEGIES',title:'Automation Meets Opportunity.',description:'Explore trading systems by platform, market and strategy. Review compatibility and setup requirements before choosing a bot.',cta:'Explore Trading Bots',route:'member/trading-bots',visual:'Algorithmic execution',image:publicAsset('pip-bot.webp'),flow:true},
   {id:'pools-showcase',tag:'03 / MANAGED INVESTMENT',title:'Explore a Different Approach to Trading.',description:'Explore how pooled contributions can be allocated to a defined trading mandate. Availability depends on eligibility, applicable permissions and the pool agreement.',cta:'Explore Pools',route:'member/pooled-trading',visual:'Capital allocation',image:publicAsset('pip-pool.webp'),flow:true},
   {id:'markets-showcase',tag:'04 / GLOBAL MARKETS',title:'Connected to Global Markets.',description:'Explore major currency pairs, spot gold, digital assets and global equity benchmarks from one workspace.',cta:'Explore Markets',route:'markets',visual:'Global access',image:publicAsset('pip-markets.webp'),flow:true},
-  {id:'copy-showcase',tag:'05 / COPY TRADING',title:'Discover Strategies. Make Informed Decisions.',description:'Explore available traders and review their approach, risk indicators and any verified performance records. Past performance does not guarantee future results.',cta:'Discover Copy Trading',route:'copy-trading',visual:'Strategy network',image:publicAsset('finance-district.png'),flow:true},
+  {id:'copy-showcase',tag:'05 / COPY TRADING',title:'Discover Strategies. Make Informed Decisions.',description:'Review administrator-published strategies and connect an eligible follower account. Copy trading can cause real trades and losses.',cta:'Discover Copy Trading',route:'copy-trading',visual:'Strategy network',image:publicAsset('finance-district.png'),flow:true},
   {id:'academy-showcase',tag:'06 / PIPNOBLE ACADEMY',title:'Knowledge Is Your Greatest Trading Tool.',description:'Build your foundation, then study how traders analyze markets, manage risk and make decisions under pressure.',cta:'Explore the Academy',route:'academy',visual:'The learning desk',image:publicAsset('pip-academy.webp'),flow:false},
 ]
 const markets=[['Forex','FX','Major currency pairs'],['Gold','XAU','Spot precious metals'],['Cryptocurrency','CRYPTO','Digital assets'],['Global indices','INDEX','Equity benchmarks']]
@@ -26,10 +26,10 @@ const footerGroups=[
   ['Legal',[['Terms and Conditions','terms'],['Privacy Policy','privacy'],['Risk Disclosure','risk'],['Refund Policy','refund']]],
 ] as const
 const legal: Record<string,[string,string]> = {
-  terms:['Terms and Conditions','This site is a product preview, not a live brokerage or an offer to invest. No trades, payments or contributions are executed here. Review the applicable signed agreements and eligibility requirements before using any live service.'],
-  privacy:['Privacy Policy','This preview does not provide live account registration. Do not enter personal, financial or broker credentials in demo forms. Demo activity is held in the current session.'],
+  terms:['Terms and Conditions','PIPNOBLE is not a brokerage or custodian and the website terminal does not place direct broker orders. Copy trading requires a connected eligible broker account and may cause copied trades through the configured provider. Payments and pool contributions are not processed through this website. Review applicable agreements and eligibility requirements.'],
+  privacy:['Privacy Policy','Account authentication and connected services are handled by the providers configured for your account. Review their privacy notices before sharing personal or financial information. Broker credentials should only be submitted through the secured account-connection flow.'],
   risk:['Risk Disclosure','Trading and investing involve risk, including loss of capital. Automated and copy trading may amplify losses. Past performance does not guarantee future results. Pooled participation is subject to applicable permissions, eligibility, fees and redemption terms.'],
-  refund:['Refund Policy','No payments are processed in this preview. For any future live product, review the applicable purchase and refund terms before submitting a payment.'],
+  refund:['Refund Policy','No payments are currently processed through this website. If payment services are enabled, review the applicable purchase and refund terms before submitting payment.'],
 }
 type Props={
   go:(path:string)=>void
@@ -38,7 +38,6 @@ type Props={
   Label:ComponentType<{children:ReactNode}>
   logo:ReactNode
   modal:(title:string,content:ReactNode)=>void
-  bot?:{id:string;name:string;summary:string;platforms:string[];markets:string[];strategy:string;price:number;discount:number}
 }
 function Arrow({down=false}:{down?:boolean}){return <span aria-hidden="true">{down?'↓':'↗'}</span>}
 function Flow({index}:{index:number}){return <svg viewBox="0 0 720 360" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full" aria-hidden="true"><path d={index===2?'M0 281l86-35 58 12 71-69 38 26 98-40 70 4 57-68 44 19 92-46 106-25':'M0 305C144 319 168 139 286 179S473 260 538 146 647 72 720 48'} fill="none" stroke="#D8B875" strokeWidth="1.1" opacity=".6" strokeDasharray="6 10" data-flow/><path d="M0 324h720M180 0v360M360 0v360M540 0v360" fill="none" stroke="#D8B875" opacity=".18" strokeWidth=".65"/></svg>}
@@ -49,7 +48,7 @@ function SceneImage({src,className='',position='center'}:{src:string;className?:
     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-(--deep)/75 via-transparent to-transparent"/>
   </div>
 }
-export default function Homepage({go,openMarkets,Button,Label,logo,modal,bot}:Props){
+export default function Homepage({go,openMarkets,Button,Label,logo,modal}:Props){
   const root=useRef<HTMLDivElement>(null)
   const [heroFailed,setHeroFailed]=useState(false)
   const [paused,setPaused]=useState(false)
@@ -77,7 +76,7 @@ export default function Homepage({go,openMarkets,Button,Label,logo,modal,bot}:Pr
     return ()=>m.revert()
   },[])
   const useFooter=(id:string)=>{
-    if(id==='faq')modal('Frequently Asked Questions',<div className="grid gap-3">{[['Is this a live trading account?','No. The platform is a preview; no funds move and no trades are placed.'],['Do managed pools guarantee returns?','No. Investing can result in losses, and pool participation depends on eligibility and the applicable terms.'],['Can I explore the tools before joining?','Yes. The member demo includes markets, a simulated terminal and the bot marketplace.']].map(([q,a])=><details key={q} className="panel p-3"><summary>{q}</summary><p className="muted mt-2">{a}</p></details>)}</div>)
+    if(id==='faq')modal('Frequently Asked Questions',<div className="grid gap-3">{[['Does the website place broker orders?','The website terminal is read-only. CopyFactory can copy eligible provider trades to connected accounts after a member subscribes; copied trades can lose money.'],['Do managed pools guarantee returns?','No. Investing can result in losses, and pool participation depends on eligibility and the applicable terms.'],['Where does market information come from?','Quotes, charts, and headlines are supplied by their listed providers. Availability and timing depend on each provider.']].map(([q,a])=><details key={q} className="panel p-3"><summary>{q}</summary><p className="muted mt-2">{a}</p></details>)}</div>)
     else if(legal[id])modal(legal[id][0],<p>{legal[id][1]}</p>)
     else go(id)
   }
@@ -122,8 +121,7 @@ export default function Homepage({go,openMarkets,Button,Label,logo,modal,bot}:Pr
       <div className="wrap grid items-center gap-8 lg:grid-cols-[1fr_1.08fr] lg:gap-15">
         <div data-reveal className={`min-w-0 ${i%2?'lg:order-2':''}`}>
           <Label>{s.tag}</Label><h2 className="display mt-3 max-w-xl text-[clamp(2.85rem,4.9vw,5.1rem)] tracking-tight">{s.title}</h2><p className="muted my-5 max-w-lg text-base">{s.description}</p>
-          {i===0&&bot&&<div className="mb-5 max-w-lg border-y border-line py-4"><Label>Featured bot · Demo listing</Label><div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1"><h3 className="text-xl">{bot.name}</h3><span className="mono text-gold">{(bot.discount||bot.price).toLocaleString('en-US',{style:'currency',currency:'USD'})} USD</span></div><p className="muted mt-1">{bot.summary}</p><p className="mt-2 text-[#d0d6e0]">{bot.platforms.join(', ')} · {bot.markets.join(', ')} · {bot.strategy}</p><button className="link" onClick={()=>go(`member/trading-bots/details/${bot.id}`)}>View Details <Arrow/></button></div>}
-          {i===1&&<div className="mb-5 max-w-lg border-y border-line py-4"><p className="mono text-2xl text-gold">$500–$100,000</p><p className="mt-1">Contribution range · USD</p><p className="muted mt-2">Global macro and systematic strategies. Check each pool’s terms, fees, lock-up and eligibility. Capital is at risk.</p></div>}
+          {i===1&&<div className="mb-5 max-w-lg border-y border-line py-4"><p className="text-gold">Published pool terms</p><p className="muted mt-2">Available pools and contribution limits are shown only when published in the member workspace. Pool enrollment is currently unavailable.</p></div>}
           {i===2&&<ul className="mb-5 grid max-w-lg grid-cols-2 border-t border-line">{markets.map(([label,code,note])=><li key={label} className="border-b border-line"><button className="min-h-18 w-full py-2.5 pr-2 text-left hover:text-gold" onClick={()=>openMarkets(label)}><span className="mono block text-sm text-gold">{code}</span><strong className="block">{label}</strong><span className="muted">{note}</span></button></li>)}</ul>}
           {i===3&&<ul className="mb-5 grid gap-2 text-[#d0d6e0]">{['Explore available traders','Review trading approaches','Compare verified records where available','Understand risk indicators'].map(v=><li key={v}><span className="mr-2 text-gold" aria-hidden="true">◇</span>{v}</li>)}</ul>}
           {i===4&&<ul className="mb-5 grid max-w-lg grid-cols-2 gap-x-3 gap-y-2 border-y border-line py-4 text-[#d0d6e0]">{topics.map(t=><li key={t}>{t}</li>)}</ul>}
@@ -146,10 +144,10 @@ export default function Homepage({go,openMarkets,Button,Label,logo,modal,bot}:Pr
     <footer role="contentinfo" aria-label="PIPNOBLE footer" className="bg-(--deep) py-12 sm:py-16">
       <div className="wrap">
         <div className="grid grid-cols-2 gap-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div className="col-span-2 md:col-span-1">{logo}<p className="display mt-3 text-2xl italic text-gold">Trade With Distinction.</p><div className="mt-3 flex flex-wrap gap-x-4"><button className="link" onClick={()=>go('member/overview')}>Member demo</button><button className="link" onClick={()=>go('admin/overview')}>Admin sign-in</button></div></div>
+          <div className="col-span-2 md:col-span-1">{logo}<p className="display mt-3 text-2xl italic text-gold">Trade With Distinction.</p><div className="mt-3 flex flex-wrap gap-x-4"><button className="link" onClick={()=>go('auth/login')}>Member sign-in</button><button className="link" onClick={()=>go('admin/overview')}>Admin sign-in</button></div></div>
           {footerGroups.map(([title,items])=><div key={title}><h2 className="text-base font-semibold">{title}</h2><ul className="mt-2">{items.map(([label,path])=><li key={path}><button className="muted min-h-11 text-left hover:text-gold" onClick={()=>useFooter(path)}>{label}</button></li>)}</ul></div>)}
         </div>
-        <div className="mt-8 grid gap-3 border-t border-line pt-5 md:grid-cols-[1fr_auto]"><p className="muted max-w-3xl">Trading and investing involve risk, including loss of capital. This website is a product preview with illustrative content, not investment advice or an offer to invest. No live trading or payments are available.</p><span className="muted">© {new Date().getFullYear()} PIPNOBLE</span></div>
+        <div className="mt-8 grid gap-3 border-t border-line pt-5 md:grid-cols-[1fr_auto]"><p className="muted max-w-3xl">Quotes and headlines come from configured providers. The website terminal does not place broker orders, and payments or pool contributions are not processed here. Copy trading may cause broker trades on connected accounts. Trading and investing involve risk, including loss of capital.</p><span className="muted">© {new Date().getFullYear()} PIPNOBLE</span></div>
       </div>
     </footer>
   </div>
