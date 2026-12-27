@@ -1,0 +1,44 @@
+name: Update forex news
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+    - cron: "30 13 * * *"
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-forex-news
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch and filter public feeds
+        run: node scripts/update-forex-news.mjs
+
+      - name: Commit refreshed static news
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/forex-news.json
+          if git diff --cached --quiet; then
+            echo "News JSON is unchanged."
+          else
+            git commit -m "Update forex news feed"
+            git push
+          fi

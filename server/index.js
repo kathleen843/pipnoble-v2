@@ -162,57 +162,6 @@ async function loadFinnhubQuotes() {
   return quotes;
 }
 
-function normalizeNewsArticle(article, provider) {
-  if (!article || typeof article.title !== "string" || typeof article.url !== "string") return null;
-  let url;
-  try {
-    url = new URL(article.url);
-    if (!["http:", "https:"].includes(url.protocol)) return null;
-  } catch {
-    return null;
-  }
-  const marketaux = provider === "Marketaux";
-  const source = marketaux ? article.source : article.source?.name;
-  const entities = Array.isArray(article.entities) ? article.entities : [];
-  return {
-    title: article.title,
-    summary: typeof article.description === "string" ? article.description : "",
-    url: url.toString(),
-    source: typeof source === "string" ? source : provider,
-    publishedAt: typeof (marketaux ? article.published_at : article.publishedAt) === "string"
-      ? marketaux ? article.published_at : article.publishedAt
-      : null,
-    provider,
-    symbols: marketaux
-      ? entities.flatMap((entity) => typeof entity?.symbol === "string" ? [entity.symbol] : [])
-      : [],
-  };
-}
-
-async function loadMarketauxNews() {
-  const url = new URL("https://api.marketaux.com/v1/news/all");
-  url.searchParams.set("api_token", process.env.MARKETAUX_API_TOKEN);
-  url.searchParams.set("language", "en");
-  url.searchParams.set("limit", "3");
-  const payload = await fetchProviderJson(url);
-  return (Array.isArray(payload?.data) ? payload.data : [])
-    .map((article) => normalizeNewsArticle(article, "Marketaux"))
-    .filter(Boolean);
-}
-
-async function loadGnewsNews() {
-  const url = new URL("https://gnews.io/api/v4/search");
-  url.searchParams.set("apikey", process.env.GNEWS_API_KEY);
-  url.searchParams.set("q", "forex OR gold OR cryptocurrency OR stock market");
-  url.searchParams.set("lang", "en");
-  url.searchParams.set("max", "10");
-  url.searchParams.set("sortby", "publishedAt");
-  const payload = await fetchProviderJson(url);
-  return (Array.isArray(payload?.articles) ? payload.articles : [])
-    .map((article) => normalizeNewsArticle(article, "GNews"))
-    .filter(Boolean);
-}
-
 async function providerResult(name, token, ttlMs, loader) {
   if (!token) return { status: "unconfigured", message: `${name} API key is not configured.`, data: [] };
   const cooldown = providerCache.get(`${name}:error`);
@@ -337,29 +286,6 @@ app.get("/api/market/quotes", async (_req, res) => {
     providers: {
       EODHD: { status: eodhd.status, message: eodhd.message },
       Finnhub: { status: finnhub.status, message: finnhub.message },
-    },
-    updatedAt: new Date().toISOString(),
-  });
-});
-
-app.get("/api/market/news", async (_req, res) => {
-  const [marketaux, gnews] = await Promise.all([
-    providerResult("Marketaux", process.env.MARKETAUX_API_TOKEN, 2 * 60 * 60 * 1000, loadMarketauxNews),
-    providerResult("GNews", process.env.GNEWS_API_KEY, 2 * 60 * 60 * 1000, loadGnewsNews),
-  ]);
-  const seen = new Set();
-  const articles = [...marketaux.data, ...gnews.data]
-    .filter((article) => {
-      if (seen.has(article.url)) return false;
-      seen.add(article.url);
-      return true;
-    })
-    .sort((a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""));
-  return res.json({
-    articles,
-    providers: {
-      Marketaux: { status: marketaux.status, message: marketaux.message },
-      GNews: { status: gnews.status, message: gnews.message },
     },
     updatedAt: new Date().toISOString(),
   });

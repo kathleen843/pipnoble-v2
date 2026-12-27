@@ -1,8 +1,8 @@
 # Backend API
 
-The React app calls this Node API for MetaApi/CopyFactory and market/news provider
-requests. Never move provider keys, `METAAPI_TOKEN`, broker passwords, or
-`SUPABASE_SERVICE_ROLE_KEY` into frontend code or `VITE_*` variables.
+The React app calls this Node API for MetaApi/CopyFactory and market data. Forex news is
+built into a static JSON file by GitHub Actions. Never move provider keys, `METAAPI_TOKEN`,
+broker passwords, or `SUPABASE_SERVICE_ROLE_KEY` into frontend code or `VITE_*` variables.
 
 ## Configure
 
@@ -14,14 +14,12 @@ SUPABASE_URL= # or use the existing VITE_SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY= # or SUPABASE_SECRET_KEY; backend only
 EODHD_API_TOKEN=
 FINNHUB_API_KEY=
-MARKETAUX_API_TOKEN=
-GNEWS_API_KEY=
 API_PORT=3001
 CORS_ORIGIN=http://localhost:8443 # needed for a separate frontend origin
 ```
 
-The four market/news keys are optional; endpoints explain when a provider is not
-configured. `METAAPI_TOKEN`, a Supabase URL, and a Supabase service-role/secret key are
+The EODHD and Finnhub keys are optional; the quotes endpoint reports when a provider is
+not configured. `METAAPI_TOKEN`, a Supabase URL, and a Supabase service-role/secret key are
 required to start the API. Keep the Supabase secret and all provider credentials in the
 backend environment only. The browser uses `VITE_SUPABASE_URL` and
 `VITE_SUPABASE_ANON_KEY` (or its public publishable key), never the service-role/secret key.
@@ -48,7 +46,7 @@ The root `api/[...path].js` function forwards `/api/*` requests to the Express a
 Vercel builds the Vite frontend and this Node.js function from the same project. Add
 `METAAPI_TOKEN`, `SUPABASE_URL` (or `VITE_SUPABASE_URL`), and
 `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) to the Vercel server environment,
-along with whichever market/news provider keys are enabled. Add frontend
+along with whichever market-data provider keys are enabled. Add frontend
 `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` separately; never prefix backend secrets
 with `VITE_`. Set the variables for each Vercel environment used and redeploy after
 changing them.
@@ -71,26 +69,33 @@ changing them.
 
 MetaApi/CopyFactory service usage may incur charges under MetaApi's terms and account plan.
 
-## Market data and news
+## Market data
 
 - `GET /api/market/quotes` combines Finnhub and EODHD quotes for the instruments currently
   shown in Markets. Finnhub is preferred when both providers return a quote; EODHD fills
   missing symbols. Each provider's availability is returned separately.
-- `GET /api/market/news` aggregates Marketaux and GNews articles, removes duplicate URLs,
-  and links readers to the original publisher. Provider status is included in the response.
-- Provider calls have a 10-second timeout. Finnhub results are cached for 1 minute and
-  EODHD, Marketaux, and GNews results for 2 hours; provider failures are briefly cooled
-  down to avoid retry storms. EODHD's free tier is limited to 20 API calls per day, so the
-  cache intentionally keeps its batch quote response for 2 hours.
+- Finnhub quote calls have a 10-second timeout and are cached for 1 minute. EODHD quotes
+  are cached for 2 hours because its free tier is limited to 20 API calls per day.
 - The current quote map is limited to EUR/USD, GBP/USD, XAU/USD, BTC/USD, ETH/USD, and
   S&P 500. Provider symbol coverage and data delays vary by instrument and plan. A quote
   unavailable from both providers is shown as unavailable, not replaced with sample data.
-- The free Marketaux tier has a limited daily request allowance and returns up to three
-  articles per request. Review its current plan limits before increasing polling or result
-  count.
-- GNews free access is limited and delayed (documented as 12 hours) and is for
-  non-commercial use only. Do not use GNews free-tier content in a commercial deployment;
-  obtain a suitable license or leave `GNEWS_API_KEY` unset.
 - TradingView remains a separate chart embed. Its chart quotes may differ from the
   EODHD/Finnhub table quotes by exchange, instrument mapping, and delay. Follow each
   provider's attribution, redistribution, and display terms for the deployment.
+
+## Static forex news
+
+- `node scripts/update-forex-news.mjs` directly fetches the Federal Reserve, ECB, and BLS
+  RSS feeds plus the GDELT DOC 2.0 API using a descriptive `User-Agent`. It stores only
+  filtered headline metadata, source, timestamp, tags, and original URL in
+  `public/forex-news.json`; visitors never call external news services.
+- GitHub Actions runs the script daily at 07:00, 13:30, and 20:30 UTC and supports manual
+  `workflow_dispatch`. It commits the refreshed JSON with its repository token. Ensure
+  Actions are enabled and the workflow's `GITHUB_TOKEN` has contents-write permission.
+- Feed failures are reported by source. If at least one source responds, available items
+  are written; if every source fails, the previous JSON is preserved. BLS may reject some
+  network locations with HTTP 403, so check the workflow log for source availability.
+- GDELT's official terms allow commercial use and redistribution with citation. FXStreet
+  is intentionally not fetched: its terms prohibit copying or redistributing site
+  information without prior authorization. Add it only after obtaining written permission.
+  The widget links out to publishers and does not republish article descriptions or bodies.
