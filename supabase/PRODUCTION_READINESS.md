@@ -7,14 +7,14 @@ The current app is a product preview, not a live financial platform. Supabase is
 - The admin console signs in through Supabase Auth and reads member profiles, content links, pools, signals, memberships, and payment records.
 - Admins can manage course/bot links and pool listings, and submit/moderate signals.
 - The member app fetches published signals, published course/bot links, and open pools when navigating to selected pages. It does not subscribe to database changes in real time.
-- Public market prices and charts, trader profiles/performance, news/calendar, the main course catalog, membership plans, and the bot catalog are hard-coded sample data.
-- The member register/login/reset screens are demonstrations. Member routes are not protected by Supabase Auth.
-- Watchlists, copy settings, course enrollment/progress, purchases, pool contributions, simulated orders, account settings, and activity are held in React state and disappear on reload.
+- Market quotes use the configured EODHD/Finnhub API and TradingView embeds; unavailable quotes are shown as unavailable. Forex headlines are served from the scheduled static feed. Other catalog content is shown only when published.
+- Sign-up, sign-in, and password recovery use Supabase Auth. Member routes require a verified session.
+- Watchlists, course progress, pool contributions, account settings, and activity are not backed by persistent member workflows. Copy-trading subscriptions are stored through the secured API and provider.
 - Bot and pool admin workflows outside `AdminConsole` are also session-local. The admin console is the only Supabase-backed admin workflow.
-- Payment screens generate fake invoices and allow the user to simulate payment confirmation. No payment provider, broker, market-data feed, or investment operator is connected.
+- Copy Trading has a one-time $199 USD NOWPayments invoice flow. The backend verifies signed IPN callbacks and only unlocks access for a matching, fully finished payment. Provider configuration and a live end-to-end payment test are still required before launch.
 - Account balances, returns, course prices, pool history, and trader statistics are not verified records.
 
-The new migration adds the relational foundation for the missing content and member domains. It does not migrate demo constants, turn on real-time subscriptions, connect a data provider, or make financial actions live.
+The migrations define the tracking fields for the NOWPayments invoice flow, but provider credentials and end-to-end staging verification are still required before checkout can be treated as live.
 
 ## Apply the schema
 
@@ -22,6 +22,8 @@ Apply migrations in timestamp order in Supabase:
 
 1. `migrations/20261213200000_admin_console.sql`
 2. `migrations/20261214150000_full_site_schema.sql`
+3. `migrations/20261227120000_copy_trading.sql`
+4. `migrations/20261227133000_nowpayments_copy_trading.sql`
 
 Use the Supabase CLI (`supabase db push`) for a linked project, or run the migration files in order in the SQL Editor for a new project. Keep the migration files checked into source control and use separate Supabase projects for development, staging, and production.
 
@@ -54,17 +56,16 @@ Tables that contain member records use row-level security. Public catalog/feed r
 
 ### 1. Identity and access
 
-- Replace the demo forms in `src/App.tsx` with Supabase sign-up, sign-in, sign-out, email verification, and password recovery.
-- Protect every `member/*` route and load member data only after the current session is verified. Hiding navigation is not an access-control boundary; keep authorization in RLS.
+- Configure production Auth redirect URLs, email templates, password/MFA policy, CAPTCHA/rate limits, and production SMTP in Supabase.
+- Member UI routes require a session; keep authorization in RLS and the API as well. Copy Trading entitlement is checked server-side for every copy-trading API request.
 - Add an account/profile editor that updates only allowed profile fields. Do not let browser metadata assign `role`.
 - Test admin and member behavior using separate Auth accounts, including expired sessions and direct URL access.
-- Configure Auth redirect URLs, email templates, password/MFA policy, CAPTCHA/rate limits, and production SMTP in Supabase.
 
 ### 2. Live public data
 
-- Select and license a market-data/news provider before publishing prices or editorial. No provider is selected in this project.
-- Ingest quotes and calendar/news data from a server-side worker or Edge Function, not a browser holding vendor credentials. Record provider and source timestamps; expose stale-data state to the UI.
-- Replace every static sample in Markets, Copy Trading, News, Academy, Membership, and Bots with database-backed content, and clearly label unverified performance.
+- Verify the EODHD/Finnhub keys and TradingView terms in each deployment before advertising live prices; missing quotes are shown as unavailable. The news widget uses the scheduled static feed.
+- Continue ingesting quotes and calendar/news data through server-side services, not a browser holding vendor credentials. Record provider and source timestamps; expose stale-data state to the UI.
+- Keep Copy Trading, Academy, and bot listings limited to published or provider-backed records, and clearly label unverified performance.
 - Decide whether Supabase Realtime is needed. The current Supabase reads are request-on-navigation, not live subscriptions. If enabled, subscribe only to appropriate public tables and filter by published/active state.
 - Do not seed invented returns, prices, events, customer records, or payment state as production data.
 
@@ -75,13 +76,13 @@ Tables that contain member records use row-level security. Public catalog/feed r
 - Create private Supabase Storage buckets and policies before uploading bot packages or paid lesson media. The schema stores object keys but does not make files public or configure download authorization.
 - Add pagination, error/retry states, loading/empty states, and appropriate retention/export/delete flows for personal data.
 
-### 4. Payments, investments, and execution — explicitly out of scope for this schema-first release
+### 4. Payments, investments, and execution
 
-- Do not treat the current invoice simulator, pool listing status, demo balances, or `bot_purchases`/`membership_payments` rows as payment proof.
-- Before accepting money or investment contributions, obtain jurisdiction-specific legal/compliance review and choose the licensed operator, custody model, eligibility/KYC process, payment provider, refund/chargeback handling, and accounting source of truth.
-- Before broker connectivity, choose the broker/platform and define server-side credential storage, least-privilege scopes, execution limits, reconciliation, incident handling, and audit requirements.
-- Implement provider webhooks in trusted server-side code with signature verification, idempotency, replay handling, and reconciliation. The browser must never mark a payment or investment as confirmed.
-- Do not create real balances, allocations, returns, subscriptions, or execution records until those controls and the required server-side services exist. The current schema intentionally has no live pool contribution, redemption/payout, or broker-order ledger.
+- The NOWPayments flow is limited to one-time $199 USD Copy Trading access. Configure `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`, `NOWPAYMENTS_IPN_CALLBACK_URL`, and `PUBLIC_APP_URL` on the backend, then apply `migrations/20261227133000_nowpayments_copy_trading.sql`.
+- Test invoice creation, signed webhook verification, duplicate notifications, underpayment, expiration, refunds, and access revocation in a separate staging NOWPayments account before enabling production checkout. The browser never confirms a payment.
+- Admins can track payment/provider IDs, invoice links, amounts, crypto received, and status in Membership Payments. Continue reviewing reconciliation and support procedures for refunds or payments requiring manual review.
+- Pool contributions, redemptions, real balances, and broker orders remain unavailable. Obtain jurisdiction-specific legal/compliance review before accepting investment contributions or advertising trading services.
+- Before expanding broker execution, define server-side credential storage, least-privilege scopes, execution limits, reconciliation, incident handling, and audit requirements.
 
 ### 5. Production operations and validation
 
@@ -92,4 +93,4 @@ Tables that contain member records use row-level security. Public catalog/feed r
 
 ## Launch gate
 
-This project is not ready to advertise as live trading, live prices, copy trading, paid subscriptions, bot sales, or pooled investing. A content/education launch can proceed only after authentication, route protection, data-source licensing/attribution, privacy/legal review, and production testing are complete. All financial actions remain disabled pending a separately approved implementation.
+The code includes a payment-gated Copy Trading path, but it is not production-ready until Supabase migrations and NOWPayments secrets/callbacks are configured and a live-like staging payment has been reconciled end to end. Do not advertise payment acceptance or Copy Trading access as live before those checks, legal review, provider terms review, and production monitoring are complete. Pool contributions and direct website order entry remain disabled.

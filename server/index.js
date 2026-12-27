@@ -1,9 +1,14 @@
 import "dotenv/config";
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import cors from "cors";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import MetaApi, { CopyFactory } from "metaapi.cloud-sdk/esm-node";
+import {
+  isCompletedCopyTradingPayment,
+  verifyNowPaymentsSignature,
+} from "./nowpayments.js";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
@@ -23,6 +28,8 @@ const copyFactory = new CopyFactory(process.env.METAAPI_TOKEN);
 const configurationApi = copyFactory.configurationApi;
 const app = express();
 const isProduction = process.env.NODE_ENV === "production";
+const copyTradingPlan = "Copy Trading Access";
+const copyTradingPrice = 199;
 const quoteInstruments = [
   { symbol: "EUR/USD", eodhd: "EURUSD.FOREX", finnhub: "OANDA:EUR_USD" },
   { symbol: "XAU/USD", eodhd: "XAUUSD.FOREX", finnhub: "OANDA:XAU_USD" },
@@ -223,6 +230,31 @@ function requireAdmin(req, res, next) {
   return next();
 }
 
+async function hasCopyTradingAccess(userId) {
+  const { data, error } = await supabase
+    .from("membership_payments")
+    .select("amount, currency")
+    .eq("user_id", userId)
+    .eq("plan_name", copyTradingPlan)
+    .eq("provider", "NOWPayments")
+    .eq("status", "finished")
+    .eq("amount", copyTradingPrice)
+    .eq("currency", "USD")
+    .limit(1);
+  if (error) return { error };
+  return { hasAccess: Boolean(data?.length) };
+}
+
+async function requireCopyTradingAccess(req, res, next) {
+  if (req.userRole === "admin") return next();
+  const result = await hasCopyTradingAccess(req.user.id);
+  if (result.error) return sendError(res, 500, "Could not verify Copy Trading payment status.");
+  if (!result.hasAccess) {
+    return sendError(res, 402, "A completed $199 USD Copy Trading payment is required.");
+  }
+  return next();
+}
+
 function stringValue(value, maxLength) {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= maxLength;
 }
@@ -264,6 +296,309 @@ async function resolveMetaApiSubscriptions(rows) {
     .map((row) => ({ strategyId: strategyIds.get(row.strategy_id), multiplier: row.multiplier }));
 }
 
+app.get("/api/payments/copy-trading/access", authenticate, async (req, res) => {
+  if (req.userRole === "admin") return res.json({ hasAccess: true, isAdmin: true, latestPayment: null });
+  const access = await hasCopyTradingAccess(req.user.id);
+  if (access.error) return sendError(res, 500, "Could not verify Copy Trading payment status.");
+  const { data: latestPayment, error } = await supabase
+    .from("membership_payments")
+    .select("id, status, provider_reference, provider_payment_id, invoice_id, invoice_url, pay_currency, pay_amount, amount, currency, expires_at, created_at, updated_at, paid_at")
+    .eq("user_id", req.user.id)
+    .eq("plan_name", copyTradingPlan)
+    .eq("provider", "NOWPayments")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) return sendError(res, 500, "Could not load your latest Copy Trading payment.");
+
+  let latest = latestPayment;
+  if (
+    latest?.status === "waiting" &&
+    latest.expires_at &&
+    Date.parse(latest.expires_at) <= Date.now()
+  ) {
+    const { data, error: updateError } = await supabase
+      .from("membership_payments")
+      .update({ status: "expired", updated_at: new Date().toISOString() })
+      .eq("id", latest.id)
+      .select("id, status, provider_reference, provider_payment_id, invoice_id, invoice_url, pay_currency, pay_amount, amount, currency, expires_at, created_at, updated_at, paid_at")
+      .single();
+    if (updateError) return sendError(res, 500, "Could not update the expired invoice status.");
+    latest = data;
+  }
+
+  return res.json({ hasAccess: access.hasAccess, isAdmin: false, latestPayment: latest });
+});
+
+app.post(
+  "/api/payments/nowpayments/invoice",
+  authenticate,
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  }),
+  async (req, res) => {
+    if (req.userRole !== "admin") {
+      const access = await hasCopyTradingAccess(req.user.id);
+      if (access.error) return sendError(res, 500, "Could not verify Copy Trading payment status.");
+      if (access.hasAccess) return sendError(res, 409, "Copy Trading access is already active.");
+    }
+
+    const apiKey = process.env.NOWPAYMENTS_API_KEY;
+    const ipnSecret = process.env.NOWPAYMENTS_IPN_SECRET;
+    const callbackUrl = process.env.NOWPAYMENTS_IPN_CALLBACK_URL;
+    const publicAppUrl = process.env.PUBLIC_APP_URL;
+    if (!apiKey || !ipnSecret || !callbackUrl || !publicAppUrl) {
+      return sendError(res, 503, "Crypto checkout is not configured. Contact support.");
+    }
+
+    let appUrl;
+    let webhookUrl;
+    try {
+      appUrl = new URL(publicAppUrl);
+      webhookUrl = new URL(callbackUrl);
+    } catch {
+      return sendError(res, 503, "Crypto checkout URLs are not configured correctly.");
+    }
+    if (
+      (appUrl.protocol !== "https:" &&
+        !(appUrl.protocol === "http:" && !isProduction && ["localhost", "127.0.0.1"].includes(appUrl.hostname))) ||
+      webhookUrl.protocol !== "https:"
+    ) {
+      return sendError(res, 503, "Crypto checkout requires HTTPS application and webhook URLs.");
+    }
+
+    const { data: pendingPayment, error: pendingError } = await supabase
+      .from("membership_payments")
+      .select("id, status, invoice_id, invoice_url, expires_at, created_at")
+      .eq("user_id", req.user.id)
+      .eq("plan_name", copyTradingPlan)
+      .eq("provider", "NOWPayments")
+      .in("status", ["creating", "waiting", "confirming", "confirmed", "sending"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (pendingError) return sendError(res, 500, "Could not load your pending Copy Trading payment.");
+    if (pendingPayment?.invoice_url) {
+      const pendingExpiresAt = pendingPayment.expires_at
+        ? Date.parse(pendingPayment.expires_at)
+        : Date.parse(pendingPayment.created_at) + 7 * 24 * 60 * 60 * 1000;
+      if (pendingPayment.status !== "waiting" || pendingExpiresAt > Date.now()) {
+        return res.json({
+          invoiceUrl: pendingPayment.invoice_url,
+          status: pendingPayment.status,
+          reused: true,
+        });
+      }
+      const { error: expireError } = await supabase
+        .from("membership_payments")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", pendingPayment.id);
+      if (expireError) return sendError(res, 500, "Could not close the expired invoice.");
+    } else if (pendingPayment?.status === "creating") {
+      if (Date.parse(pendingPayment.created_at) + 5 * 60 * 1000 > Date.now()) {
+        return sendError(res, 409, "A payment invoice is being prepared. Try again shortly.");
+      }
+      const { error: staleError } = await supabase
+        .from("membership_payments")
+        .update({ status: "creation_failed", updated_at: new Date().toISOString() })
+        .eq("id", pendingPayment.id);
+      if (staleError) return sendError(res, 500, "Could not close the unfinished invoice request.");
+    }
+
+    const orderId = randomUUID();
+    const { data: payment, error: insertError } = await supabase
+      .from("membership_payments")
+      .insert({
+        user_id: req.user.id,
+        plan_name: copyTradingPlan,
+        provider: "NOWPayments",
+        provider_reference: orderId,
+        amount: copyTradingPrice,
+        currency: "USD",
+        status: "creating",
+        updated_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
+    if (insertError?.code === "23505") {
+      return sendError(res, 409, "A Copy Trading invoice is already active. Refresh payment status.");
+    }
+    if (insertError) return sendError(res, 500, "Could not create a payment tracking record.");
+
+    let response;
+    try {
+      response = await fetch("https://api.nowpayments.io/v1/invoice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": apiKey },
+        body: JSON.stringify({
+          price_amount: copyTradingPrice,
+          price_currency: "usd",
+          order_id: orderId,
+          order_description: "PIPNOBLE Copy Trading Access",
+          ipn_callback_url: webhookUrl.toString(),
+          success_url: `${appUrl.origin}/#/copy-trading`,
+          cancel_url: `${appUrl.origin}/#/copy-trading`,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch {
+      const { error: updateError } = await supabase
+        .from("membership_payments")
+        .update({ status: "creation_failed", updated_at: new Date().toISOString() })
+        .eq("id", payment.id);
+      if (updateError) console.error("Failed to mark the uncreated NOWPayments invoice in Supabase.");
+      console.error("NOWPayments invoice request failed before a response was received.");
+      return sendError(res, 502, "NOWPayments could not create the invoice. Try again later.");
+    }
+
+    let invoice;
+    try {
+      invoice = await response.json();
+    } catch {
+      invoice = null;
+    }
+    const invoiceUrl = typeof invoice?.invoice_url === "string" ? invoice.invoice_url : "";
+    let parsedInvoiceUrl;
+    try {
+      parsedInvoiceUrl = new URL(invoiceUrl);
+    } catch {
+      parsedInvoiceUrl = null;
+    }
+    const returnedOrderId = String(invoice?.order_id ?? "");
+    const invoicePrice = Number(invoice?.price_amount);
+    if (
+      !response.ok ||
+      !stringValue(String(invoice?.id ?? ""), 128) ||
+      returnedOrderId !== orderId ||
+      !Number.isFinite(invoicePrice) ||
+      Math.abs(invoicePrice - copyTradingPrice) > 0.001 ||
+      String(invoice?.price_currency ?? "").toUpperCase() !== "USD" ||
+      !parsedInvoiceUrl ||
+      parsedInvoiceUrl.protocol !== "https:" ||
+      parsedInvoiceUrl.username ||
+      parsedInvoiceUrl.password ||
+      !(parsedInvoiceUrl.hostname === "nowpayments.io" ||
+        parsedInvoiceUrl.hostname.endsWith(".nowpayments.io"))
+    ) {
+      const { error: updateError } = await supabase
+        .from("membership_payments")
+        .update({ status: "creation_failed", updated_at: new Date().toISOString() })
+        .eq("id", payment.id);
+      if (updateError) console.error("Failed to mark the invalid NOWPayments invoice in Supabase.");
+      console.error(`NOWPayments invoice creation returned HTTP ${response.status}.`);
+      return sendError(res, 502, "NOWPayments returned an invalid or unsuccessful invoice response.");
+    }
+
+    const providerExpiry = invoice.expiration_estimate_date ?? invoice.valid_until;
+    const expiresAt = typeof providerExpiry === "string" &&
+      Number.isFinite(Date.parse(providerExpiry))
+      ? new Date(providerExpiry).toISOString()
+      : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: updatedPayment, error: updateError } = await supabase
+      .from("membership_payments")
+      .update({
+        invoice_id: invoice.id === undefined || invoice.id === null ? null : String(invoice.id),
+        invoice_url: parsedInvoiceUrl.toString(),
+        expires_at: expiresAt,
+        status: "waiting",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", payment.id);
+    if (updateError) {
+      console.error("NOWPayments created an invoice but its tracking record could not be updated.");
+      return sendError(res, 500, "Invoice tracking could not be completed. Contact support before paying.");
+    }
+    return res.status(201).json({ invoiceUrl: parsedInvoiceUrl.toString(), status: "waiting" });
+  },
+);
+
+app.post("/api/payments/nowpayments/webhook", async (req, res) => {
+  const secret = process.env.NOWPAYMENTS_IPN_SECRET;
+  if (!secret) return sendError(res, 503, "Payment notifications are not configured.");
+  if (!verifyNowPaymentsSignature(req.body, req.get("x-nowpayments-sig"), secret)) {
+    return sendError(res, 401, "NOWPayments signature verification failed.");
+  }
+
+  const orderId = String(req.body?.order_id ?? "");
+  const incomingStatus = String(req.body?.payment_status ?? "").toLowerCase();
+  if (!stringValue(orderId, 64) || !stringValue(incomingStatus, 32)) {
+    return sendError(res, 400, "The signed payment notification is incomplete.");
+  }
+  const { data: payment, error } = await supabase
+    .from("membership_payments")
+    .select("id, status, amount, currency, invoice_id, paid_at")
+    .eq("provider", "NOWPayments")
+    .eq("provider_reference", orderId)
+    .eq("plan_name", copyTradingPlan)
+    .maybeSingle();
+  if (error) return sendError(res, 500, "Could not locate the payment record.");
+  if (!payment) return sendError(res, 404, "No matching payment record was found.");
+  if (
+    payment.invoice_id &&
+    req.body.invoice_id !== undefined &&
+    req.body.invoice_id !== null &&
+    String(req.body.invoice_id) !== payment.invoice_id
+  ) {
+    return sendError(res, 409, "The invoice reference does not match the payment record.");
+  }
+
+  if (payment.status === "finished" && incomingStatus !== "refunded") {
+    return res.json({ received: true, unchanged: true });
+  }
+  if (payment.status === "refunded" && incomingStatus !== "refunded") {
+    return res.json({ received: true, unchanged: true });
+  }
+
+  const supportedStatuses = new Set([
+    "waiting",
+    "confirming",
+    "confirmed",
+    "sending",
+    "partially_paid",
+    "finished",
+    "failed",
+    "refunded",
+    "expired",
+  ]);
+  if (!supportedStatuses.has(incomingStatus)) {
+    return sendError(res, 400, "The payment provider sent an unsupported payment status.");
+  }
+
+  const needsReview =
+    incomingStatus === "finished" &&
+    !isCompletedCopyTradingPayment(req.body, copyTradingPrice);
+  const nextStatus = needsReview ? "review_required" : incomingStatus;
+  const payAmount = Number(req.body.pay_amount);
+  const providerPaymentId =
+    req.body.payment_id === undefined || req.body.payment_id === null
+      ? null
+      : String(req.body.payment_id);
+  const { error: updateError } = await supabase
+    .from("membership_payments")
+    .update({
+      status: nextStatus,
+      provider_payment_id: providerPaymentId,
+      pay_currency: typeof req.body.pay_currency === "string"
+        ? req.body.pay_currency.slice(0, 24).toLowerCase()
+        : null,
+      pay_amount: Number.isFinite(payAmount) && payAmount >= 0 ? payAmount : null,
+      paid_at: nextStatus === "finished"
+        ? payment.paid_at ?? new Date().toISOString()
+        : payment.paid_at,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", payment.id)
+    .eq("status", payment.status)
+    .select("id")
+    .maybeSingle();
+  if (updateError) return sendError(res, 500, "Could not record the payment notification.");
+  if (!updatedPayment) return res.json({ received: true, unchanged: true });
+  return res.json({ received: true, status: nextStatus });
+});
+
 app.get("/api/market/quotes", async (_req, res) => {
   const [eodhd, finnhub] = await Promise.all([
     providerResult("EODHD", process.env.EODHD_API_TOKEN, 2 * 60 * 60 * 1000, loadEodhdQuotes),
@@ -291,7 +626,7 @@ app.get("/api/market/quotes", async (_req, res) => {
   });
 });
 
-app.get("/api/copy/accounts", authenticate, async (req, res) => {
+app.get("/api/copy/accounts", authenticate, requireCopyTradingAccess, async (req, res) => {
   const query = supabase
     .from("trading_accounts")
     .select("id, account_name, login, server, platform, role, status, created_at")
@@ -302,7 +637,7 @@ app.get("/api/copy/accounts", authenticate, async (req, res) => {
   return res.json({ accounts: (data ?? []).map(publicAccount) });
 });
 
-app.get("/api/copy/strategies", authenticate, async (req, res) => {
+app.get("/api/copy/strategies", authenticate, requireCopyTradingAccess, async (req, res) => {
   let query = supabase
     .from("strategies")
     .select("id, provider_account_id, metaapi_strategy_id, name, description, status, created_at")
@@ -315,7 +650,7 @@ app.get("/api/copy/strategies", authenticate, async (req, res) => {
   });
 });
 
-app.get("/api/copy/subscriptions", authenticate, async (req, res) => {
+app.get("/api/copy/subscriptions", authenticate, requireCopyTradingAccess, async (req, res) => {
   const query = supabase
     .from("subscriptions")
     .select("id, subscriber_account_id, strategy_id, multiplier, is_active, created_at, trading_accounts!inner(user_id, account_name), strategies!inner(name)")
@@ -326,7 +661,7 @@ app.get("/api/copy/subscriptions", authenticate, async (req, res) => {
   return res.json({ subscriptions: data ?? [] });
 });
 
-app.post("/api/accounts/connect", authenticate, async (req, res) => {
+app.post("/api/accounts/connect", authenticate, requireCopyTradingAccess, async (req, res) => {
   const { accountName, login, password, server, platform, role } = req.body ?? {};
   if (
     !stringValue(accountName, 100) ||
@@ -475,7 +810,7 @@ app.post("/api/strategies/create", authenticate, requireAdmin, async (req, res) 
   return res.status(201).json({ strategy, strategyId: metaapiStrategyId });
 });
 
-app.post("/api/copy/subscribe", authenticate, async (req, res) => {
+app.post("/api/copy/subscribe", authenticate, requireCopyTradingAccess, async (req, res) => {
   const { subscriberAccountId, strategyId, multiplier } = req.body ?? {};
   if (
     !stringValue(subscriberAccountId, 64) ||
@@ -536,7 +871,7 @@ app.post("/api/copy/subscribe", authenticate, async (req, res) => {
   return res.status(200).json({ subscription: savedSubscription });
 });
 
-app.post("/api/copy/unsubscribe", authenticate, async (req, res) => {
+app.post("/api/copy/unsubscribe", authenticate, requireCopyTradingAccess, async (req, res) => {
   const { subscriberAccountId, strategyId } = req.body ?? {};
   if (!stringValue(subscriberAccountId, 64) || !stringValue(strategyId, 64)) {
     return sendError(res, 400, "Choose the follower account and strategy to pause.");

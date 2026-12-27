@@ -26,10 +26,10 @@ const footerGroups=[
   ['Legal',[['Terms and Conditions','terms'],['Privacy Policy','privacy'],['Risk Disclosure','risk'],['Refund Policy','refund']]],
 ] as const
 const legal: Record<string,[string,string]> = {
-  terms:['Terms and Conditions','PIPNOBLE is not a brokerage or custodian and the website terminal does not place direct broker orders. Copy trading requires a connected eligible broker account and may cause copied trades through the configured provider. Payments and pool contributions are not processed through this website. Review applicable agreements and eligibility requirements.'],
+  terms:['Terms and Conditions','PIPNOBLE is not a brokerage or custodian and the website terminal does not place direct broker orders. When checkout is enabled, Copy Trading access requires a one-time $199 USD payment through NOWPayments and is enabled only after server verification. Copy trading also requires a connected eligible broker account and may cause copied trades through the configured provider. Pool contributions are not processed through this website. Review applicable agreements and eligibility requirements.'],
   privacy:['Privacy Policy','Account authentication and connected services are handled by the providers configured for your account. Review their privacy notices before sharing personal or financial information. Broker credentials should only be submitted through the secured account-connection flow.'],
   risk:['Risk Disclosure','Trading and investing involve risk, including loss of capital. Automated and copy trading may amplify losses. Past performance does not guarantee future results. Pooled participation is subject to applicable permissions, eligibility, fees and redemption terms.'],
-  refund:['Refund Policy','No payments are currently processed through this website. If payment services are enabled, review the applicable purchase and refund terms before submitting payment.'],
+  refund:['Refund Policy','Copy Trading access is a one-time $199 USD crypto payment through NOWPayments when checkout is configured. Review the applicable purchase and refund terms before submitting payment; contact support with payment questions. Crypto transfers may not be reversible after blockchain confirmation.'],
 }
 type Props={
   go:(path:string)=>void
@@ -76,7 +76,7 @@ export default function Homepage({go,openMarkets,Button,Label,logo,modal}:Props)
     return ()=>m.revert()
   },[])
   const useFooter=(id:string)=>{
-    if(id==='faq')modal('Frequently Asked Questions',<div className="grid gap-3">{[['Does the website place broker orders?','The website terminal is read-only. CopyFactory can copy eligible provider trades to connected accounts after a member subscribes; copied trades can lose money.'],['Do managed pools guarantee returns?','No. Investing can result in losses, and pool participation depends on eligibility and the applicable terms.'],['Where does market information come from?','Quotes, charts, and headlines are supplied by their listed providers. Availability and timing depend on each provider.']].map(([q,a])=><details key={q} className="panel p-3"><summary>{q}</summary><p className="muted mt-2">{a}</p></details>)}</div>)
+    if(id==='faq')modal('Frequently Asked Questions',<div className="grid gap-3">{[['Does the website place broker orders?','The website terminal is read-only. CopyFactory can copy eligible provider trades to connected accounts after a member has completed the one-time $199 USD Copy Trading payment and subscribes to a strategy; copied trades can lose money.'],['Do managed pools guarantee returns?','No. Investing can result in losses, and pool participation depends on eligibility and the applicable terms.'],['Where does market information come from?','Quotes, charts, and headlines are supplied by their listed providers. Availability and timing depend on each provider.']].map(([q,a])=><details key={q} className="panel p-3"><summary>{q}</summary><p className="muted mt-2">{a}</p></details>)}</div>)
     else if(legal[id])modal(legal[id][0],<p>{legal[id][1]}</p>)
     else go(id)
   }
@@ -147,7 +147,7 @@ export default function Homepage({go,openMarkets,Button,Label,logo,modal}:Props)
           <div className="col-span-2 md:col-span-1">{logo}<p className="display mt-3 text-2xl italic text-gold">Trade With Distinction.</p><div className="mt-3 flex flex-wrap gap-x-4"><button className="link" onClick={()=>go('auth/login')}>Member sign-in</button><button className="link" onClick={()=>go('admin/overview')}>Admin sign-in</button></div></div>
           {footerGroups.map(([title,items])=><div key={title}><h2 className="text-base font-semibold">{title}</h2><ul className="mt-2">{items.map(([label,path])=><li key={path}><button className="muted min-h-11 text-left hover:text-gold" onClick={()=>useFooter(path)}>{label}</button></li>)}</ul></div>)}
         </div>
-        <div className="mt-8 grid gap-3 border-t border-line pt-5 md:grid-cols-[1fr_auto]"><p className="muted max-w-3xl">Quotes and headlines come from configured providers. The website terminal does not place broker orders, and payments or pool contributions are not processed here. Copy trading may cause broker trades on connected accounts. Trading and investing involve risk, including loss of capital.</p><span className="muted">© {new Date().getFullYear()} PIPNOBLE</span></div>
+        <div className="mt-8 grid gap-3 border-t border-line pt-5 md:grid-cols-[1fr_auto]"><p className="muted max-w-3xl">Quotes and headlines come from configured providers. The website terminal does not place broker orders. Copy Trading access requires a one-time $199 USD payment verified by NOWPayments; pool contributions are not processed here. Copy trading may cause broker trades on connected accounts. Trading and investing involve risk, including loss of capital.</p><span className="muted">© {new Date().getFullYear()} PIPNOBLE</span></div>
       </div>
     </footer>
   </div>

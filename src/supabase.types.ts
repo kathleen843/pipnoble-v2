@@ -110,19 +110,35 @@ export type Database = {
           plan_name: string;
           provider: string;
           provider_reference: string;
+          invoice_id: string | null;
+          invoice_url: string | null;
+          provider_payment_id: string | null;
+          pay_currency: string | null;
+          pay_amount: number | null;
+          expires_at: string | null;
           amount: number;
           currency: string;
           status: string;
           created_at: string;
+          updated_at: string;
+          paid_at: string | null;
         },
         {
           user_id: string;
           plan_name: string;
           provider: string;
           provider_reference: string;
+          invoice_id?: string | null;
+          invoice_url?: string | null;
+          provider_payment_id?: string | null;
+          pay_currency?: string | null;
+          pay_amount?: number | null;
+          expires_at?: string | null;
           amount: number;
           currency: string;
           status?: string;
+          updated_at?: string;
+          paid_at?: string | null;
         }
       >;
       trading_accounts: Table<

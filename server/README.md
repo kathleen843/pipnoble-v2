@@ -2,7 +2,8 @@
 
 The React app calls this Node API for MetaApi/CopyFactory and market data. Forex news is
 built into a static JSON file by GitHub Actions. Never move provider keys, `METAAPI_TOKEN`,
-broker passwords, or `SUPABASE_SERVICE_ROLE_KEY` into frontend code or `VITE_*` variables.
+broker passwords, NOWPayments credentials, or `SUPABASE_SERVICE_ROLE_KEY` into frontend code
+or `VITE_*` variables.
 
 ## Configure
 
@@ -14,6 +15,10 @@ SUPABASE_URL= # or use the existing VITE_SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY= # or SUPABASE_SECRET_KEY; backend only
 EODHD_API_TOKEN=
 FINNHUB_API_KEY=
+NOWPAYMENTS_API_KEY=
+NOWPAYMENTS_IPN_SECRET=
+NOWPAYMENTS_IPN_CALLBACK_URL=https://your-api-domain.example/api/payments/nowpayments/webhook
+PUBLIC_APP_URL=https://your-frontend-domain.example
 API_PORT=3001
 CORS_ORIGIN=http://localhost:8443 # needed for a separate frontend origin
 ```
@@ -34,6 +39,18 @@ Create the initial admin profile using the existing Supabase admin setup; only a
 connect provider accounts and create strategies. Members can connect subscriber accounts
 and manage their own subscriptions.
 
+Copy Trading access is a one-time $199 USD purchase. Configure the NOWPayments API key,
+IPN secret, publicly reachable HTTPS callback URL, and frontend URL before enabling checkout.
+The backend records invoices in `membership_payments`, verifies the `x-nowpayments-sig`
+HMAC-SHA512 notification, and unlocks access only for a matching USD 199 payment with
+`finished` status. `confirmed` and `partially_paid` do not unlock access. Admins can track
+provider references, crypto amounts, invoice links, and statuses in Membership Payments.
+Apply `supabase/migrations/20261227133000_nowpayments_copy_trading.sql` after the existing
+migrations. Never mark payments as successful from the browser.
+
+NOWPayments documents invoice creation and IPN signature verification in its
+[official API documentation](https://documenter.getpostman.com/view/7907941/2s93JusNJt).
+
 ## Run locally
 
 Start the backend with `npm run api` and Vite with `npm run dev` in separate terminals.
@@ -45,8 +62,10 @@ start if required server secrets are missing.
 The root `api/[...path].js` function forwards `/api/*` requests to the Express app.
 Vercel builds the Vite frontend and this Node.js function from the same project. Add
 `METAAPI_TOKEN`, `SUPABASE_URL` (or `VITE_SUPABASE_URL`), and
-`SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) to the Vercel server environment,
-along with whichever market-data provider keys are enabled. Add frontend
+`SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) to the Vercel server environment.
+For NOWPayments checkout, also configure `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`,
+`NOWPAYMENTS_IPN_CALLBACK_URL`, and `PUBLIC_APP_URL`. Add whichever market-data provider
+keys are enabled. Add frontend
 `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` separately; never prefix backend secrets
 with `VITE_`. Set the variables for each Vercel environment used and redeploy after
 changing them.

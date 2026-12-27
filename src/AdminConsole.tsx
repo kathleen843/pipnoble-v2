@@ -28,6 +28,18 @@ const panelClass = "panel min-w-0 p-4 sm:p-5";
 const money = (amount: number, currency = "USD") =>
   amount.toLocaleString("en-US", { style: "currency", currency });
 const date = (value: string | null) => (value ? new Date(value).toLocaleString() : "—");
+const paymentInvoiceUrl = (value: string | null) => {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      (url.hostname === "nowpayments.io" || url.hostname.endsWith(".nowpayments.io"))
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+};
 
 function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`${panelClass} ${className}`}>{children}</section>;
@@ -415,7 +427,9 @@ export default function AdminConsole({
   ).length;
   const pendingSignals = signals.filter((signal) => signal.status === "pending").length;
   const paidCount = payments.filter(
-    (payment) => payment.status === "confirmed" || payment.status === "finished",
+    (payment) =>
+      payment.status === "finished" ||
+      (payment.provider !== "NOWPayments" && payment.status === "confirmed"),
   ).length;
   const visibleMembers = profiles.filter(
     (profile) =>
@@ -426,7 +440,7 @@ export default function AdminConsole({
   );
   const visiblePayments = payments.filter((payment) => {
     const profile = memberById.get(payment.user_id);
-    return `${profile?.full_name ?? ""} ${profile?.email ?? ""} ${payment.plan_name} ${payment.provider} ${payment.provider_reference} ${payment.status}`
+    return `${profile?.full_name ?? ""} ${profile?.email ?? ""} ${payment.plan_name} ${payment.provider} ${payment.provider_reference} ${payment.invoice_id ?? ""} ${payment.provider_payment_id ?? ""} ${payment.pay_currency ?? ""} ${payment.status}`
       .toLowerCase()
       .includes(paymentSearch.trim().toLowerCase());
   });
@@ -955,7 +969,7 @@ export default function AdminConsole({
         <div className="grid gap-4">
           <Panel>
             <p className="muted">
-              {paidCount} confirmed payments · {payments.length} total records
+              {paidCount} completed payments · {payments.length} total records
             </p>
           </Panel>
           <label className="grid max-w-md gap-1.5">
@@ -965,7 +979,7 @@ export default function AdminConsole({
               type="search"
               value={paymentSearch}
               onChange={(event) => setPaymentSearch(event.target.value)}
-              placeholder="Member, package, provider, or reference"
+              placeholder="Member, plan, provider, or payment reference"
             />
           </label>
           {visiblePayments.length ? (
@@ -975,10 +989,13 @@ export default function AdminConsole({
                 "Email",
                 "Package",
                 "Provider",
-                "Reference",
-                "Amount",
+                "Order / invoice ID",
+                "Provider payment ID",
+                "Price",
+                "Crypto received",
                 "Status",
-                "Received",
+                "Invoice",
+                "Created / updated",
               ]}
             >
               {visiblePayments.map((payment) => (
@@ -989,12 +1006,38 @@ export default function AdminConsole({
                   <td>{memberById.get(payment.user_id)?.email || "—"}</td>
                   <td>{payment.plan_name}</td>
                   <td>{payment.provider}</td>
-                  <td className="mono">{payment.provider_reference}</td>
+                  <td className="mono">
+                    {payment.provider_reference}
+                    <span className="muted block">Invoice: {payment.invoice_id || "—"}</span>
+                  </td>
+                  <td className="mono">{payment.provider_payment_id || "—"}</td>
                   <td className="mono">{money(Number(payment.amount), payment.currency)}</td>
+                  <td className="mono">
+                    {payment.pay_amount !== null && payment.pay_currency
+                      ? `${payment.pay_amount} ${payment.pay_currency.toUpperCase()}`
+                      : "—"}
+                  </td>
                   <td>
                     <span className="badge">{payment.status}</span>
                   </td>
-                  <td>{date(payment.created_at)}</td>
+                  <td>
+                    {paymentInvoiceUrl(payment.invoice_url) ? (
+                      <a
+                        className="link"
+                        href={paymentInvoiceUrl(payment.invoice_url) ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open invoice ↗
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>
+                    {date(payment.created_at)}
+                    <span className="muted block">Updated {date(payment.updated_at)}</span>
+                  </td>
                 </tr>
               ))}
             </AdminTable>
