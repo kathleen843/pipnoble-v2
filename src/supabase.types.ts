@@ -125,6 +125,69 @@ export type Database = {
           status?: string;
         }
       >;
+      trading_accounts: Table<
+        {
+          id: string;
+          user_id: string;
+          metaapi_account_id: string;
+          account_name: string;
+          role: "PROVIDER" | "SUBSCRIBER";
+          login: string;
+          server: string;
+          platform: "mt4" | "mt5";
+          status: "connected" | "disconnected";
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          metaapi_account_id: string;
+          account_name: string;
+          role: "PROVIDER" | "SUBSCRIBER";
+          login: string;
+          server: string;
+          platform: "mt4" | "mt5";
+          status?: "connected" | "disconnected";
+        }
+      >;
+      strategies: Table<
+        {
+          id: string;
+          provider_account_id: string;
+          metaapi_strategy_id: string;
+          name: string;
+          description: string;
+          status: "draft" | "published" | "archived";
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          provider_account_id: string;
+          metaapi_strategy_id: string;
+          name: string;
+          description?: string;
+          status?: "draft" | "published" | "archived";
+        }
+      >;
+      subscriptions: Table<
+        {
+          id: string;
+          user_id: string;
+          subscriber_account_id: string;
+          strategy_id: string;
+          multiplier: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          subscriber_account_id: string;
+          strategy_id: string;
+          multiplier?: number;
+          is_active?: boolean;
+        }
+      >;
     };
     Views: Record<string, never>;
     Functions: {

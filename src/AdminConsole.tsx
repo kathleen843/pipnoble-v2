@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import type { Session } from "@supabase/supabase-js";
 import { supabase, supabaseConfigured } from "./supabase";
 import type { Database } from "./supabase.types";
+import { CopyTradingPanel } from "./CopyTrading";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 type ContentLink = Database["public"]["Tables"]["content_links"]["Row"];
@@ -15,6 +16,7 @@ const sections = [
   ["content-links", "Content links"],
   ["pool-management", "Trading pools"],
   ["trading-signals", "Signal moderation"],
+  ["copy-trading", "Copy trading"],
   ["users", "Members"],
   ["membership-payments", "Membership payments"],
 ] as const;
@@ -506,6 +508,7 @@ export default function AdminConsole({
           </Panel>
         </div>
       )}
+      {activeSection === "copy-trading" && <CopyTradingPanel isAdmin />}
       {activeSection === "content-links" && (
         <div className="grid gap-5">
           <Panel>
